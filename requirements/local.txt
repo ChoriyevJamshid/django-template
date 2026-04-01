@@ -1,0 +1,10 @@
+-r base.txt
+
+# Development & code quality
+pre-commit
+ruff
+bandit[toml]
+django-debug-toolbar
+pytest-django
+pytest-cov
+factory-boy

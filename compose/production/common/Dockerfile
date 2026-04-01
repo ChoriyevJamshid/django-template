@@ -9,20 +9,20 @@ ENV PYTHONUNBUFFERED=1
 WORKDIR /app
 
 # Системные зависимости
-RUN apt-get update && apt-get install -y \
+RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     libpq-dev \
     gcc \
     && rm -rf /var/lib/apt/lists/*
 
 # Обновляем pip
-RUN pip install --upgrade pip
+RUN pip install --upgrade pip --no-cache-dir
 
 # Копируем requirements
-COPY requirements.txt .
+COPY requirements/ requirements/
 
 # Устанавливаем зависимости в отдельную директорию
-RUN pip install --prefix=/install -r requirements.txt
+RUN pip install --no-cache-dir --prefix=/install -r requirements/prod.txt
 
 
 # =========================
@@ -36,7 +36,7 @@ ENV PYTHONUNBUFFERED=1
 WORKDIR /app
 
 # Только runtime-зависимости
-RUN apt-get update && apt-get install -y \
+RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq5 \
     && rm -rf /var/lib/apt/lists/*
 

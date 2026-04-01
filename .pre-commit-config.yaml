@@ -1,0 +1,85 @@
+default_language_version:
+  python: python3.12
+
+repos:
+  # ─────────────────────────────────────────────
+  # 1. General file hygiene
+  # ─────────────────────────────────────────────
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-json
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: check-case-conflict
+      - id: check-added-large-files
+        args: ["--maxkb=1024"]
+      - id: debug-statements
+      - id: detect-private-key
+      - id: mixed-line-ending
+        args: ["--fix=lf"]
+
+  # ─────────────────────────────────────────────
+  # 2. Python syntax upgrade (target: 3.12+)
+  # ─────────────────────────────────────────────
+  - repo: https://github.com/asottile/pyupgrade
+    rev: v3.19.1
+    hooks:
+      - id: pyupgrade
+        args: ["--py312-plus"]
+
+  # ─────────────────────────────────────────────
+  # 3. Ruff — linter + formatter (replaces flake8, isort, black)
+  # ─────────────────────────────────────────────
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.9.10
+    hooks:
+      - id: ruff                  # lint + auto-fix
+        args: ["--fix"]
+      - id: ruff-format           # format (like black)
+
+  # ─────────────────────────────────────────────
+  # 4. Django-specific auto-upgrades
+  # ─────────────────────────────────────────────
+  - repo: https://github.com/adamchainz/django-upgrade
+    rev: 1.23.1
+    hooks:
+      - id: django-upgrade
+        args: ["--target-version", "5.2"]
+
+  # ─────────────────────────────────────────────
+  # 5. Security — detect secrets & code issues
+  # ─────────────────────────────────────────────
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.5.0
+    hooks:
+      - id: detect-secrets
+        args: ["--baseline", ".secrets.baseline"]
+        exclude: (\.env\.example|env\.example|pgbouncer_userlist\.txt\.example)
+
+  - repo: https://github.com/PyCQA/bandit
+    rev: 1.8.3
+    hooks:
+      - id: bandit
+        args: ["-c", "pyproject.toml"]
+        additional_dependencies: ["bandit[toml]"]
+
+  # ─────────────────────────────────────────────
+  # 6. Dockerfile linting
+  # ─────────────────────────────────────────────
+  - repo: https://github.com/hadolint/hadolint
+    rev: v2.13.1-beta
+    hooks:
+      - id: hadolint-docker
+        args: ["--ignore", "DL3008", "--ignore", "DL3013"]
+
+  # ─────────────────────────────────────────────
+  # 7. Docker Compose validation
+  # ─────────────────────────────────────────────
+  - repo: https://github.com/IamTheFij/docker-pre-commit
+    rev: v3.0.1
+    hooks:
+      - id: docker-compose-check

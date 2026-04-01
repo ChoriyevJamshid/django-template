@@ -1,7 +1,7 @@
 services:
   db:
     image: postgres:15
-    container_name: ${DB_CONT_NAME}
+    container_name: ${CONT_NAME}_db
     env_file:
       - ./.env
     volumes:
@@ -13,16 +13,22 @@ services:
       - POSTGRES_DB=${DB_NAME}
       - POSTGRES_PORT=${DB_PORT}
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
   pgbouncer:
     image: edoburu/pgbouncer
-    container_name: ${PGBOUNCER_CONT_NAME}
+    container_name: ${CONT_NAME}_pgbouncer
     restart: unless-stopped
     env_file:
       - ./.env
     environment:
       - POSTGRES_USER=${DB_USER}
-      - POSTGRES_PASSWORD=${DB_PASS}
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
       - POSTGRES_HOST=${DB_HOST}
       - POSTGRES_DB=${DB_NAME}
       - POOL_MODE=${POOL_MODE}
@@ -34,22 +40,35 @@ services:
     volumes:
       - ./pgbouncer_userlist.txt:/etc/pgbouncer/userlist.txt:ro
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     ports:
       - "${PGBOUNCER_PORT}:${PGBOUNCER_PORT}"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -p ${PGBOUNCER_PORT} -U ${DB_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
   redis:
     image: redis:7
-    container_name: ${REDIS_CONT_NAME}
+    container_name: ${CONT_NAME}_redis
     env_file:
       - ./.env
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
 
-  django:
+  web:
     build:
       context: .
       dockerfile: compose/local/django/Dockerfile
-    container_name: ${WEB_CONT_NAME}
+    container_name: ${CONT_NAME}_web
     restart: unless-stopped
     volumes:
       - ./:/app
@@ -58,20 +77,28 @@ services:
     env_file:
       - ./.env
     environment:
-      - TZ=Europe/Moscow
-      - WITH_BOT=false
+      - TZ=UTC
     ports:
       - "${DJANGO_PORT}:${DJANGO_PORT}"
     depends_on:
-      - db
-      - pgbouncer
-      - admin
+      db:
+        condition: service_healthy
+      pgbouncer:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:${DJANGO_PORT}/health/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
-  celery:
+  worker:
     build:
       context: ./
-      dockerfile: compose/common/Dockerfile
-    container_name: ${CELERY_CONT_NAME}
+      dockerfile: compose/local/common/Dockerfile
+    container_name: ${CONT_NAME}_worker
     restart: unless-stopped
     command: celery -A src worker --concurrency=10 --loglevel=INFO
     entrypoint: [ ]
@@ -83,14 +110,16 @@ services:
     env_file:
       - ./.env
     depends_on:
-      - redis
-      - db
+      redis:
+        condition: service_healthy
+      db:
+        condition: service_healthy
 
-  celery_beat:
+  beat:
     build:
       context: ./
-      dockerfile: compose/common/Dockerfile
-    container_name: ${BEAT_CONT_NAME}
+      dockerfile: compose/local/common/Dockerfile
+    container_name: ${CONT_NAME}_beat
     restart: unless-stopped
     command: celery -A src beat -l INFO
     entrypoint: [ ]
@@ -101,8 +130,10 @@ services:
     env_file:
       - ./.env
     depends_on:
-      - redis
-      - pgbouncer
+      redis:
+        condition: service_healthy
+      pgbouncer:
+        condition: service_healthy
 
 volumes:
   postgres_data:
